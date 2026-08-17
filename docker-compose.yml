@@ -1,0 +1,51 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  # 1. MongoDB Database Container
+  mongodb:
+    image: mongo:latest
+    container_name: blog-database
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db # Persists data even if container stops
+
+  # 2. Express Backend Container
+  server:
+    build: ./server
+    container_name: blog-backend
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      # Connects to the mongo service name instead of localhost
+      - MONGO_URI=mongodb://mongodb:27017/dynamic-blogs 
+      - JWT_SECRET=8f5b8c9d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b
+      - JWT_EXPIRES_IN=1h
+      - JWT_REFRESH_SECRET=1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b
+      - JWT_REFRESH_EXPIRES_IN=7d
+      - CLIENT_URL=http://localhost:5173
+    volumes:
+      - ./server:/app # Maps local code to container for hot-reload
+      - /app/node_modules # Prevents local node_modules from overriding container ones
+    depends_on:
+      - mongodb
+
+  # 3. React/Vite Frontend Container
+  client:
+    build: ./client
+    container_name: blog-frontend
+    ports:
+      - "5173:5173"
+    environment:
+      # Browser still accesses this via localhost, so this URL remains the same
+      - VITE_API_URL=http://localhost:5000/DynamicBlogs 
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    depends_on:
+      - server
+
+volumes:
+  mongo-data:
